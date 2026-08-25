@@ -4,7 +4,8 @@
   /* ==============================
      CONFIGURAÇÃO — troque aqui
      ============================== */
-  const WHATSAPP_NUMBER = "5537999999999"; // formato: 55 + DDD + número, sem espaços ou símbolos
+  const WHATSAPP_NUMBER = "5537988555983"; // (37) 98855-5983 — número oficial da RolTech
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function buildWaLink(message) {
     const text = encodeURIComponent(message);
@@ -76,6 +77,13 @@
       const isOn = btn.classList.toggle("is-on");
       if (isOn) {
         selected.add(service);
+        if (!prefersReducedMotion) {
+          btn.classList.remove("just-toggled");
+          // força reflow para poder reiniciar a animação
+          void btn.offsetWidth;
+          btn.classList.add("just-toggled");
+          setTimeout(() => btn.classList.remove("just-toggled"), 500);
+        }
       } else {
         selected.delete(service);
       }
@@ -121,8 +129,7 @@
   /* ==============================
      REVEAL AO ROLAR (respeita reduced motion)
      ============================== */
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const revealEls = document.querySelectorAll("[data-reveal]");
+  const revealEls = document.querySelectorAll("[data-reveal], .reveal-up");
 
   if (prefersReducedMotion) {
     revealEls.forEach((el) => el.classList.add("is-visible"));
@@ -141,6 +148,95 @@
     revealEls.forEach((el) => revealObserver.observe(el));
   } else {
     revealEls.forEach((el) => el.classList.add("is-visible"));
+  }
+
+  /* ==============================
+     CONTAGEM ANIMADA DOS NÚMEROS DE CONFIANÇA
+     ============================== */
+  const countEls = document.querySelectorAll("[data-count-to]");
+
+  function animateCount(el) {
+    const target = parseFloat(el.dataset.countTo);
+    const decimals = parseInt(el.dataset.decimals || "0", 10);
+    const prefix = el.dataset.prefix || "";
+    const suffix = el.dataset.suffix || "";
+    const duration = 1200;
+    const start = performance.now();
+
+    function tick(now) {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      const value = target * eased;
+      el.textContent = `${prefix}${value.toFixed(decimals)}${suffix}`;
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        el.textContent = `${prefix}${target.toFixed(decimals)}${suffix}`;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  if (countEls.length && !prefersReducedMotion && "IntersectionObserver" in window) {
+    const countObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            animateCount(entry.target);
+            countObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.6 }
+    );
+    countEls.forEach((el) => countObserver.observe(el));
+  }
+
+  /* ==============================
+     MENU — link ativo conforme a rolagem
+     ============================== */
+  const navLinks = document.querySelectorAll(".nav__link");
+  const sectionsWithNav = Array.from(navLinks)
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+
+  if (navLinks.length && sectionsWithNav.length && "IntersectionObserver" in window) {
+    const navObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const id = `#${entry.target.id}`;
+          const link = document.querySelector(`.nav__link[href="${id}"]`);
+          if (!link) return;
+          if (entry.isIntersecting) {
+            navLinks.forEach((l) => l.classList.remove("is-active"));
+            link.classList.add("is-active");
+          }
+        });
+      },
+      { rootMargin: "-45% 0px -50% 0px", threshold: 0 }
+    );
+    sectionsWithNav.forEach((section) => navObserver.observe(section));
+  }
+
+  /* ==============================
+     TILT 3D SUTIL NO QUADRO DE DISJUNTORES
+     ============================== */
+  const panelCard = document.getElementById("breakerPanel");
+  const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  if (panelCard && canHover && !prefersReducedMotion) {
+    const maxTilt = 5;
+
+    panelCard.addEventListener("mousemove", (e) => {
+      const rect = panelCard.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      panelCard.style.transform = `perspective(800px) rotateX(${(-y * maxTilt).toFixed(2)}deg) rotateY(${(x * maxTilt).toFixed(2)}deg)`;
+    });
+
+    panelCard.addEventListener("mouseleave", () => {
+      panelCard.style.transform = "perspective(800px) rotateX(0deg) rotateY(0deg)";
+    });
   }
 
   /* ==============================
